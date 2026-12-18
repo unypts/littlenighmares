@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Little Lanterns — For My Love</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cinzel:wght@400;600;700&family=Quicksand:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background: #070809;
+            font-family: 'Quicksand', sans-serif; color: #f2e6cf;
+        }
+        #game-canvas {
+            position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 1;
+        }
+        .title-font { font-family: 'Cinzel', serif; letter-spacing: 0.2em; }
+        .handwriting { font-family: 'Caveat', cursive; }
+        .lantern-btn {
+            background: linear-gradient(135deg, rgba(214, 152, 62, 0.26), rgba(34, 24, 16, 0.90));
+            border: 1px solid rgba(242, 196, 112, 0.62);
+            box-shadow: 0 0 28px rgba(242, 174, 68, 0.3), inset 0 1px 0 rgba(255, 240, 200, 0.25);
+            backdrop-filter: blur(8px);
+            transition: all 0.3s ease;
+        }
+        .lantern-btn:hover {
+            background: linear-gradient(135deg, rgba(242, 174, 68, 0.42), rgba(54, 38, 22, 0.95));
+            border-color: rgba(255, 226, 155, 0.95);
+            box-shadow: 0 0 38px rgba(242, 174, 68, 0.52);
+            transform: translateY(-2px);
+        }
+        .touch-btn {
+            background: rgba(16, 20, 22, 0.62);
+            border: 1px solid rgba(242, 196, 112, 0.36);
+            backdrop-filter: blur(6px);
+            color: #f3d7a0;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+        }
+        .touch-btn:active {
+            background: rgba(242, 174, 68, 0.38);
+            border-color: rgba(255, 226, 155, 0.9);
+            transform: scale(0.94);
+        }
+        .envelope-card {
+            background: linear-gradient(160deg, #ead7b4 0%, #d5b88a 100%);
+            border: 2px solid #967547;
+            box-shadow: 0 28px 70px rgba(0,0,0,0.82), inset 0 0 45px rgba(128, 88, 42, 0.24);
+            color: #3a2716;
+        }
+        .wax-seal {
+            background: radial-gradient(circle at 35% 30%, #d64e4e, #8a1d1d 68%, #540f0f 100%);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.5), inset 0 2px 4px rgba(255, 190, 190, 0.35);
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .wax-seal:hover { transform: scale(1.08); box-shadow: 0 8px 22px rgba(185, 36, 36, 0.6); }
+        .letter-paper {
+            background: linear-gradient(180deg, #fcf4e6 0%, #f0dfc2 100%);
+            border: 1px solid #c3a374;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.75), inset 0 0 55px rgba(170, 130, 80, 0.16);
+            color: #352315;
+        }
+        ::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Minimal HUD -->
+    <div id="hud" class="fixed top-0 left-0 right-0 z-20 p-4 sm:p-6 flex items-start justify-between pointer-events-none opacity-0 transition-opacity duration-700">
+        <div class="flex flex-col gap-1.5">
+            <div id="hud-level-name" class="title-font text-xs sm:text-sm font-semibold text-amber-200/90 drop-shadow">
+                I. THE CELLAR DOOR
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="dot-0" class="w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_0_8px_#fcd34d]"></span>
+                <span class="w-6 h-[1px] bg-amber-200/30"></span>
+                <span id="dot-1" class="w-2.5 h-2.5 rounded-full bg-amber-100/20 border border-amber-200/40"></span>
+                <span class="w-6 h-[1px] bg-amber-200/30"></span>
+                <span id="dot-2" class="w-2.5 h-2.5 rounded-full bg-amber-100/20 border border-amber-200/40"></span>
+            </div>
+            <div id="hud-objective" class="text-[11px] sm:text-xs text-amber-100/80 tracking-wide drop-shadow">
+                Jump the gap for the fuse, weigh the plate &amp; pull the lever
+            </div>
+            <!-- Collected Puzzle Parts Inventory -->
+            <div id="hud-parts" class="hidden items-center gap-1.5 mt-1 px-2.5 py-1 rounded-full bg-stone-950/65 border border-amber-300/30 w-fit backdrop-blur-sm">
+                <span class="text-[10px] tracking-widest uppercase text-amber-200/70 mr-1">Parts:</span>
+                <span id="hud-parts-icons" class="flex items-center gap-1.5 text-xs"></span>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="btn-hint" title="Hint" class="w-9 h-9 rounded-full touch-btn flex items-center justify-center text-sm font-semibold cursor-pointer">?</button>
+            <button id="btn-restart" title="Restart Level" class="w-9 h-9 rounded-full touch-btn flex items-center justify-center text-sm cursor-pointer">↻</button>
+            <button id="btn-music" title="Toggle Sound" class="w-9 h-9 rounded-full touch-btn flex items-center justify-center cursor-pointer">
+                <svg id="icon-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                </svg>
+                <svg id="icon-off" class="w-4 h-4 hidden opacity-60" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Floating Toast Notification -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 px-5 py-2.5 rounded-full bg-stone-950/90 border border-amber-300/45 text-amber-100 text-xs sm:text-sm tracking-wide shadow-2xl backdrop-blur-md opacity-0 pointer-events-none transition-all duration-500 max-w-[90vw] text-center"></div>
+
+    <!-- Title Screen -->
+    <div id="title-screen" class="fixed inset-0 z-30 flex flex-col items-center justify-between py-14 px-6 bg-gradient-to-b from-black/50 via-transparent to-black/75 transition-opacity duration-1000">
+        <div class="text-center mt-4 sm:mt-8">
+            <p class="text-[11px] sm:text-xs tracking-[0.38em] uppercase text-amber-200/75 mb-3">A Little Rescue For You</p>
+            <h1 class="title-font text-4xl sm:text-6xl font-bold text-amber-100 drop-shadow-[0_6px_26px_rgba(0,0,0,0.95)]">
+                LITTLE LANTERNS
+            </h1>
+            <p class="text-sm sm:text-base text-stone-300/90 mt-3 max-w-md mx-auto leading-relaxed">
+                Three shadowed rooms stand between us. Push through the dark, hide from the Eye, and bring me home.
+            </p>
+        </div>
+        <div class="flex flex-col items-center gap-4 mb-4 sm:mb-8">
+            <button id="btn-start" class="lantern-btn title-font text-amber-100 font-semibold px-10 py-4 rounded-full text-sm sm:text-base tracking-[0.22em] cursor-pointer">
+                BEGIN JOURNEY
+            </button>
+            <div class="text-[11px] sm:text-xs text-stone-300/75 tracking-wider flex flex-wrap justify-center gap-3">
+                <span><kbd class="px-1.5 py-0.5 rounded bg-white/10 border border-white/20">A / D</kbd> Move</span>
+                <span><kbd class="px-1.5 py-0.5 rounded bg-white/10 border border-white/20">Space / W</kbd> Jump</span>
+                <span><kbd class="px-1.5 py-0.5 rounded bg-white/10 border border-white/20">E / Shift</kbd> Interact / Grab</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Level Transition Overlay -->
+    <div id="fade-overlay" class="fixed inset-0 z-25 bg-[#060708] flex flex-col items-center justify-center pointer-events-none opacity-0 transition-opacity duration-700">
+        <div id="fade-title" class="title-font text-2xl sm:text-4xl text-amber-200/95 tracking-[0.25em] text-center px-4"></div>
+        <div id="fade-sub" class="text-xs sm:text-sm text-stone-400 mt-3 tracking-widest uppercase text-center px-4"></div>
+    </div>
+
+    <!-- Interactive Brass Steam Manifold / Pipe Connection Overlay (Level 2) -->
+    <div id="pipe-modal" class="fixed inset-0 z-35 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-400">
+        <div class="relative w-full max-w-xl rounded-2xl p-5 sm:p-7 border-2 border-amber-700/70 bg-gradient-to-b from-[#1f1a16] to-[#120f0d] shadow-[0_24px_70px_rgba(0,0,0,0.9),inset_0_0_40px_rgba(180,120,40,0.12)]">
+            <div class="flex items-center justify-between border-b border-amber-500/25 pb-3 mb-4">
+                <div>
+                    <h3 class="title-font text-sm sm:text-base text-amber-200 font-semibold tracking-[0.2em]">STEAM MANIFOLD</h3>
+                    <p class="text-[11px] text-amber-100/60 mt-0.5">Tap any pipe to rotate it &amp; connect the Boiler to the Bridge</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btn-reset-pipe" class="px-2.5 py-1 rounded-full touch-btn text-[10px] tracking-widest uppercase cursor-pointer">Reset</button>
+                    <button id="btn-close-pipe" class="w-8 h-8 rounded-full touch-btn flex items-center justify-center text-sm cursor-pointer">✕</button>
+                </div>
+            </div>
+            <div class="flex items-center justify-center gap-3 my-2">
+                <div class="text-[10px] uppercase tracking-widest text-amber-200/70">Boiler</div>
+                <div id="pipe-grid" class="grid grid-cols-4 gap-2 p-3 rounded-xl bg-black/40 border border-amber-500/25"></div>
+                <div class="flex flex-col items-center gap-1">
+                    <span id="piston-led" class="w-3.5 h-3.5 rounded-full bg-stone-600 border border-stone-500"></span>
+                    <span class="text-[10px] uppercase tracking-widest text-amber-200/70">Bridge</span>
+                </div>
+            </div>
+            <div id="pipe-status" class="mt-4 text-center text-xs text-amber-200/80 tracking-wide">
+                Connect the steam flow across all tubes!
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touch-controls" class="fixed bottom-5 left-0 right-0 z-20 px-4 flex items-end justify-between pointer-events-none md:hidden opacity-0 transition-opacity duration-500">
+        <div class="flex items-center gap-2.5 pointer-events-auto">
+            <button data-key="left" class="touch-btn w-[54px] h-[54px] rounded-2xl flex items-center justify-center text-xl">◀</button>
+            <button data-key="right" class="touch-btn w-[54px] h-[54px] rounded-2xl flex items-center justify-center text-xl">▶</button>
+        </div>
+        <div class="flex items-center gap-2.5 pointer-events-auto">
+            <button data-key="action" class="touch-btn w-[58px] h-[58px] rounded-full flex items-center justify-center text-[11px] font-bold tracking-wider">ACT</button>
+            <button data-key="jump" class="touch-btn w-[62px] h-[62px] rounded-full flex items-center justify-center text-[11px] font-bold tracking-wider border-amber-300/60">JUMP</button>
+        </div>
+    </div>
+
+    <!-- Finale Wax-Sealed Love Letter Modal -->
+    <div id="letter-modal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-1000">
+        <div id="envelope-view" class="envelope-card relative w-full max-w-md rounded-2xl p-8 sm:p-10 text-center">
+            <div class="w-full h-[1px] bg-amber-900/25 mb-5"></div>
+            <p class="title-font text-xs tracking-[0.3em] uppercase text-amber-900/75 mb-2">A Reward For My Hero</p>
+            <h2 class="handwriting text-3xl sm:text-4xl font-bold text-[#4a321d] mb-6">You saved me, my love.</h2>
+            <button id="btn-open-seal" class="wax-seal w-20 h-20 rounded-full mx-auto flex items-center justify-center cursor-pointer border-2 border-red-950/40">
+                <svg class="w-9 h-9 fill-amber-100/95" viewBox="0 0 24 24">
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+            </button>
+            <p class="text-xs text-amber-950/65 mt-5 tracking-widest uppercase">Tap the wax seal to open</p>
+            <div class="w-full h-[1px] bg-amber-900/25 mt-5"></div>
+        </div>
+        <div id="letter-view" class="letter-paper hidden w-full max-w-lg rounded-2xl p-7 sm:p-10 text-left max-h-[86vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-amber-900/20 pb-3 mb-5">
+                <span id="letter-title" class="title-font text-xs tracking-[0.25em] text-amber-900/75">FOREVER &amp; ALWAYS</span>
+                <span class="text-rose-700 text-lg">♥</span>
+            </div>
+            <h3 id="letter-greeting" class="handwriting text-3xl sm:text-4xl font-bold text-[#3f2818] mb-4"></h3>
+            <div id="letter-body" class="handwriting text-2xl sm:text-[26px] leading-snug text-[#463020] space-y-4"></div>
+            <div class="mt-6 pt-4 border-t border-amber-900/20 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <p id="letter-closing" class="handwriting text-2xl text-[#463020]"></p>
+                    <p id="letter-signature" class="handwriting text-3xl font-bold text-rose-800"></p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btn-letter-music" class="px-4 py-2 rounded-full border border-amber-900/40 text-amber-950 text-xs title-font tracking-[0.14em] hover:bg-amber-900/10 transition cursor-pointer">
+                        SOUND
+                    </button>
+                    <button id="btn-replay" class="px-5 py-2 rounded-full bg-amber-900 text-amber-100 text-xs title-font tracking-[0.18em] hover:bg-amber-800 transition shadow-md cursor-pointer">
+                        REPLAY
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    /* =========================================================================
+     *  ★ EASY CUSTOMIZATION BLOCK (SONG & LOVE LETTER) ★
+     *  Put your own MP3 URL/file path in CUSTOM_SONG_URL and personalize below!
+     * ========================================================================= */
+    const CUSTOM_SONG_URL = ""; // e.g. "./our-song.mp3" or "https://example.com/song.mp3"
+
+    const LOVE_LETTER_CONFIG = {
+        recipientName: "My Dearest Love",
+        senderName: "Your Boy ♥",
+        title: "FOR MY SAFE PLACE",
+        bodyParagraphs: [
+            "Even if the whole world ever turned into a huge, creaky, shadowed house, I would still carry my little lantern through every dark corridor just to find you.",
+            "Thank you for being my warmth, my quiet laugh in the storm, and my favorite person in every universe. You deserve all the gentle light in the world.",
+            "Consider this little game my promise: I will always come rescue you — with a tight hug, a soft kiss, and all my heart."
+        ],
+        signOff: "Always & forever yours,"
+    };
+
+    /* =========================================================================
+     *  AUDIO SYSTEM (Web Audio API Ambient Drone + SFX + Custom MP3 Hook)
+     * ========================================================================= */
+    const AudioSys = {
+        ctx: null, enabled: true, customAudio: null, droneGain: null, initDone: false,
+        init() {
+            if (this.initDone) return;
+            this.initDone = true;
+            try {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AC();
+                const osc = this.ctx.createOscillator();
+                const osc2 = this.ctx.createOscillator();
+                const filter = this.ctx.createBiquadFilter();
+                this.droneGain = this.ctx.createGain();
+                osc.type = "sine"; osc.frequency.value = 55;
+                osc2.type = "triangle"; osc2.frequency.value = 82.4;
+                filter.type = "lowpass"; filter.frequency.value = 140;
+                this.droneGain.gain.value = this.enabled ? 0.04 : 0;
+                osc.connect(filter); osc2.connect(filter);
+                filter.connect(this.droneGain);
+                this.droneGain.connect(this.ctx.destination);
+                osc.start(); osc2.start();
+
+                if (CUSTOM_SONG_URL.trim()) {
+                    this.customAudio = new Audio(CUSTOM_SONG_URL);
+                    this.customAudio.loop = true;
+                    this.customAudio.volume = 0.55;
+                    if (this.enabled) this.customAudio.play().catch(() => {});
+                }
+            } catch (e) {}
+        },
+        toggle() {
+            this.enabled = !this.enabled;
+            if (this.droneGain && this.ctx) {
+                this.droneGain.gain.setTargetAtTime(this.enabled ? 0.04 : 0, this.ctx.currentTime, 0.25);
+            }
+            if (this.customAudio) {
+                if (this.enabled) this.customAudio.play().catch(() => {});
+                else this.customAudio.pause();
+            }
+            document.getElementById("icon-on").classList.toggle("hidden", !this.enabled);
+            document.getElementById("icon-off").classList.toggle("hidden", this.enabled);
+        },
+        tone(freq, dur = 0.16, type = "sine", vol = 0.05) {
+            if (!this.enabled || !this.ctx) return;
+            try {
+                if (this.ctx.state === "suspended") this.ctx.resume();
+                const o = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                o.type = type; o.frequency.value = freq;
+                g.gain.setValueAtTime(vol, this.ctx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.0008, this.ctx.currentTime + dur);
+                o.connect(g); g.connect(this.ctx.destination);
+                o.start(); o.stop(this.ctx.currentTime + dur);
+            } catch (e) {}
+        },
+        step() { this.tone(85 + Math.random() * 28, 0.05, "triangle", 0.025); },
+        push() { this.tone(68 + Math.random() * 14, 0.07, "sawtooth", 0.015); },
+        jump() { this.tone(185, 0.13, "sine", 0.045); },
+        creak() { this.tone(120, 0.42, "sawtooth", 0.025); setTimeout(() => this.tone(95, 0.35, "sawtooth", 0.02), 160); },
+        chime() { this.tone(523, 0.3, "sine", 0.06); setTimeout(() => this.tone(659, 0.4, "sine", 0.06), 120); },
+        caught() { this.tone(150, 0.45, "sawtooth", 0.06); setTimeout(() => this.tone(95, 0.55, "sawtooth", 0.05), 150); },
+        steam() { this.tone(90, 0.55, "sawtooth", 0.03); setTimeout(() => this.tone(240, 0.35, "sine", 0.05), 120); },
+        victory() { [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => setTimeout(() => this.tone(n, 0.85, "sine", 0.075), i * 170)); }
+    };
+
+    /* =========================================================================
+     *  CANVAS SETUP & PROCEDURAL TEXTURES
+     * ========================================================================= */
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+    const lightCanvas = document.createElement("canvas");
+    const lctx = lightCanvas.getContext("2d");
+
+    let W = 1280, H = 720, DPR = 1;
+    function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth; H = window.innerHeight;
+        canvas.width = W * DPR; canvas.height = H * DPR;
+        lightCanvas.width = W; lightCanvas.height = H;
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function makeWoodPattern(base = "#2e2117", dark = "#17100b") {
+        const c = document.createElement("canvas"); c.width = 160; c.height = 160;
+        const g = c.getContext("2d");
+        g.fillStyle = base; g.fillRect(0, 0, 160, 160);
+        for (let y = 0; y < 160; y += 32) {
+            g.fillStyle = dark; g.fillRect(0, y, 160, 2);
+            for (let i = 0; i < 18; i++) {
+                g.strokeStyle = i % 2 === 0 ? "rgba(0,0,0,0.22)" : "rgba(255,220,170,0.04)";
+                g.beginPath();
+                const py = y + Math.random() * 30;
+                g.moveTo(0, py);
+                g.bezierCurveTo(50, py + (Math.random() - 0.5) * 6, 110, py + (Math.random() - 0.5) * 6, 160, py);
+                g.stroke();
+            }
+        }
+        return ctx.createPattern(c, "repeat");
+    }
+
+    function makeWallpaperPattern(base = "#1b2626", stripe = "#121a1a") {
+        const c = document.createElement("canvas"); c.width = 96; c.height = 128;
+        const g = c.getContext("2d");
+        g.fillStyle = base; g.fillRect(0, 0, 96, 128);
+        g.fillStyle = stripe;
+        g.fillRect(0, 0, 22, 128); g.fillRect(48, 0, 22, 128);
+        for (let i = 0; i < 90; i++) {
+            g.fillStyle = `rgba(0,0,0,${Math.random() * 0.25})`;
+            g.fillRect(Math.random() * 96, Math.random() * 128, 2 + Math.random() * 4, 2 + Math.random() * 4);
+        }
+        return ctx.createPattern(c, "repeat");
+    }
+
+    const woodPat = makeWoodPattern("#3a281b", "#1a110a");
+    const cratePat = makeWoodPattern("#543822", "#24160b");
+    const cellarWallPat = makeWallpaperPattern("#1a1816", "#12100e");
+    const clockWallPat = makeWallpaperPattern("#132024", "#0c161a");
+    const towerWallPat = makeWallpaperPattern("#1d1826", "#130f1a");
+
+    /* =========================================================================
+     *  WORLD, INPUT & PARTICLES
+     * ========================================================================= */
+    const GROUND_Y = 500;
+    const GRAVITY = 1520;
+    let camX = 0;
+    let worldWidth = 1720;
+    let shakeAmt = 0;
+    let stepTimer = 0;
+    let pushTimer = 0;
+
+    const keys = { left: false, right: false, jump: false, action: false };
+    let coyoteTimer = 0;
+    let jumpBuffer = 0;
+    window.addEventListener("keydown", (e) => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) e.preventDefault();
+        if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
+        if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
+        if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") {
+            if (!keys.jump) jumpBuffer = 0.14;
+            keys.jump = true;
+        }
+        if (e.code === "KeyE" || e.code === "Enter" || e.code === "ShiftLeft" || e.code === "ShiftRight") keys.action = true;
+        if (e.code === "KeyR" && gameState === "PLAYING") { loadLevel(levelIdx); showToast("Level restarted."); }
+    });
+    window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
+        if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+        if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") keys.jump = false;
+        if (e.code === "KeyE" || e.code === "Enter" || e.code === "ShiftLeft" || e.code === "ShiftRight") keys.action = false;
+    });
+    document.querySelectorAll("[data-key]").forEach((btn) => {
+        const k = btn.getAttribute("data-key");
+        const on = (e) => {
+            e.preventDefault();
+            if (k === "jump" && !keys.jump) jumpBuffer = 0.14;
+            keys[k] = true;
+        };
+        const off = (e) => { e.preventDefault(); keys[k] = false; };
+        btn.addEventListener("touchstart", on, { passive: false });
+        btn.addEventListener("touchend", off, { passive: false });
+        btn.addEventListener("mousedown", on);
+        btn.addEventListener("mouseup", off);
+        btn.addEventListener("mouseleave", off);
+    });
+
+    const dust = Array.from({ length: 90 }, () => ({
+        x: Math.random() * 1800, y: Math.random() * 620,
+        r: 0.9 + Math.random() * 2.1, vx: (Math.random() - 0.5) * 14, vy: -6 - Math.random() * 10, a: 0.25 + Math.random() * 0.45
+    }));
+    const rain = Array.from({ length: 110 }, () => ({
+        x: Math.random() * 1600, y: Math.random() * 620, len: 14 + Math.random() * 18, sp: 420 + Math.random() * 180
+    }));
+    let hearts = [];
+
+    function spawnHearts(x, y, count = 28) {
+        for (let i = 0; i < count; i++) {
+            hearts.push({
+                x: x + (Math.random() - 0.5) * 48,
+                y: y - 40 + (Math.random() - 0.5) * 20,
+                vx: (Math.random() - 0.5) * 40,
+                vy: -36 - Math.random() * 48,
+                size: 5 + Math.random() * 8,
+                life: 1,
+                color: i % 3 === 0 ? "#ffd166" : (i % 2 === 0 ? "#ff8fa3" : "#ff5d7a")
+            });
+        }
+    }
+
+    /* =========================================================================
+     *  GAME STATE & 3 PUZZLE LEVELS
+     * ========================================================================= */
+    let gameState = "TITLE"; // TITLE, PLAYING, TRANSITION, FINALE
+    let levelIdx = 0;
+    let time = 0;
+    let finaleTime = 0;
+
+    const player = {
+        x: 95, y: GROUND_Y, vx: 0, vy: 0, facing: 1,
+        grounded: true, walkPhase: 0, pushing: false,
+        hasKey: false, hasFuse: false, hidden: false, tubesFound: [false, false, false]
+    };
+    const boyfriend = { x: 1130, y: GROUND_Y, facing: -1, lean: 0 };
+    let level = {};
+
+    const LEVEL_META = [
+        {
+            name: "I. THE CELLAR DOOR",
+            sub: "Find the brass fuse, pull the lever & weigh the plate",
+            obj: "Jump the gap for the fuse, weigh the plate & pull the lever",
+            hint: "1) Jump the floorboard gap to grab the Brass Fuse on the shelf, then press E at the Breaker Box near the gate. 2) Push the Heavy Crate onto the floor plate. 3) Push the Small Crate under the high Brass Lever, jump on it, and press E to pull!"
+        },
+        {
+            name: "II. CLOCKWORK CORRIDOR",
+            sub: "Hide behind the barrels & escape the sweeping Eye",
+            obj: "Hide behind the barrels & run to the exit door on the right",
+            hint: "Wait behind the barrels when the red Eye sweeps toward you (you'll see HIDDEN above your head). When the beam swings away, run right to escape to the Velvet Tower!"
+        },
+        {
+            name: "III. THE VELVET TOWER",
+            sub: "He is waiting beneath the arched moonlight window",
+            obj: "Push the book stack under the chandelier to grab the key",
+            hint: "Push the tall book stack directly underneath the hanging chandelier key. Jump up, press E/Shift to take the key, then walk to the brass cage to free him!"
+        }
+    ];
+
+    function showToast(msg, ms = 3800) {
+        const t = document.getElementById("toast");
+        t.textContent = msg;
+        t.style.opacity = "1";
+        clearTimeout(window._tt);
+        window._tt = setTimeout(() => { t.style.opacity = "0"; }, ms);
+    }
+
+    function updateHUD() {
+        const m = LEVEL_META[levelIdx];
+        document.getElementById("hud-level-name").textContent = m.name;
+        document.getElementById("hud-objective").textContent = m.obj;
+        for (let i = 0; i < 3; i++) {
+            const d = document.getElementById(`dot-${i}`);
+            d.className = i <= levelIdx
+                ? "w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_0_8px_#fcd34d]"
+                : "w-2.5 h-2.5 rounded-full bg-amber-100/20 border border-amber-200/40";
+        }
+        const partsWrap = document.getElementById("hud-parts");
+        const partsIcons = document.getElementById("hud-parts-icons");
+        if (levelIdx === 0) {
+            partsWrap.classList.remove("hidden");
+            partsWrap.classList.add("flex");
+            partsIcons.innerHTML = `<span class="${player.hasFuse ? 'text-amber-300' : 'text-stone-500'}">${player.hasFuse ? '⚙ Fuse ✓' : '⚙ Fuse'}</span>`;
+        } else if (levelIdx === 1) {
+            partsWrap.classList.add("hidden");
+            partsWrap.classList.remove("flex");
+        } else {
+            partsWrap.classList.add("hidden");
+            partsWrap.classList.remove("flex");
+        }
+    }
+
+    function loadLevel(idx) {
+        levelIdx = idx;
+        player.vx = 0; player.vy = 0; player.facing = 1; player.pushing = false;
+        player.hasKey = false; player.hasFuse = false;
+        player.hidden = false; player.tubesFound = [false, false, false];
+        hearts = [];
+        closePipeModal();
+
+        if (idx === 0) {
+            worldWidth = 1720;
+            player.x = 95; player.y = GROUND_Y;
+            level = {
+                bgPat: cellarWallPat,
+                ambient: "rgba(7, 8, 9, 0.80)",
+                gap: { x: 280, w: 112 },
+                fuseShelf: { x: 455, y: GROUND_Y - 82, w: 110, h: 14 },
+                fusePickup: { x: 510, y: GROUND_Y - 122, taken: false },
+                crates: [
+                    { x: 640, y: GROUND_Y - 64, w: 64, h: 64, label: "small" },
+                    { x: 860, y: GROUND_Y - 76, w: 78, h: 76, label: "heavy" }
+                ],
+                lever: { x: 1050, y: GROUND_Y - 150, pulled: false },
+                plate: { x: 1190, w: 98, active: false },
+                fuseBox: { x: 1360, y: GROUND_Y - 88, inserted: false },
+                gate: { x: 1490, openAmt: 0 },
+                swingLight: { x: 760, len: 210, angle: 0 }
+            };
+        } else if (idx === 1) {
+            worldWidth = 1600;
+            player.x = 95; player.y = GROUND_Y;
+            level = {
+                bgPat: clockWallPat,
+                ambient: "rgba(5, 11, 14, 0.80)",
+                crates: [],
+                hidingSpots: [
+                    { x: 290, w: 84, h: 90 },
+                    { x: 640, w: 84, h: 90 },
+                    { x: 1010, w: 84, h: 90 }
+                ],
+                eye: { x: 760, y: 76, angle: 0, detect: 0 },
+                exitX: 1410
+            };
+        } else {
+            worldWidth = 1420;
+            player.x = 130; player.y = GROUND_Y;
+            boyfriend.x = 1130; boyfriend.y = GROUND_Y; boyfriend.facing = -1; boyfriend.lean = 0;
+            level = {
+                bgPat: towerWallPat,
+                ambient: "rgba(9, 7, 14, 0.78)",
+                crates: [{ x: 360, y: GROUND_Y - 78, w: 74, h: 78, label: "books" }],
+                key: { x: 670, y: GROUND_Y - 165, taken: false },
+                cage: { x: 1130, lift: 0, unlocked: false }
+            };
+        }
+        updateHUD();
+    }
+
+    function transitionTo(idx) {
+        gameState = "TRANSITION";
+        const m = LEVEL_META[idx];
+        const ov = document.getElementById("fade-overlay");
+        document.getElementById("fade-title").textContent = m.name;
+        document.getElementById("fade-sub").textContent = m.sub;
+        ov.style.opacity = "1";
+        setTimeout(() => {
+            loadLevel(idx);
+            setTimeout(() => {
+                ov.style.opacity = "0";
+                gameState = "PLAYING";
+            }, 420);
+        }, 850);
+    }
+
+    /* =========================================================================
+     *  HELPER DRAWING FUNCTIONS (Gears, Crates, Book Stack, Key)
+     * ========================================================================= */
+    function drawGear(g, x, y, r, teeth, angle, color) {
+        g.save();
+        g.translate(x, y);
+        g.rotate(angle);
+        g.fillStyle = color;
+        g.beginPath();
+        for (let i = 0; i < teeth; i++) {
+            const a0 = (i / teeth) * Math.PI * 2;
+            const a1 = a0 + (Math.PI / teeth) * 0.55;
+            const a2 = a0 + (Math.PI / teeth) * 1.1;
+            const a3 = a0 + (Math.PI / teeth) * 1.65;
+            g.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
+            g.lineTo(Math.cos(a1) * (r + 14), Math.sin(a1) * (r + 14));
+            g.lineTo(Math.cos(a2) * (r + 14), Math.sin(a2) * (r + 14));
+            g.lineTo(Math.cos(a3) * r, Math.sin(a3) * r);
+        }
+        g.closePath();
+        g.fill();
+        g.globalCompositeOperation = "destination-out";
+        g.beginPath(); g.arc(0, 0, r * 0.42, 0, Math.PI * 2); g.fill();
+        g.restore();
+    }
+
+    function drawCrate(g, c) {
+        g.save();
+        g.fillStyle = "rgba(0,0,0,0.45)";
+        g.fillRect(c.x + 4, c.y + c.h - 2, c.w - 4, 6);
+
+        if (c.label === "books") {
+            const colors = ["#5c2a2a", "#263b47", "#3f4d31", "#573d23", "#402b47"];
+            const step = c.h / colors.length;
+            colors.forEach((col, i) => {
+                const bx = c.x + (i % 2 === 0 ? 0 : 4);
+                const bw = c.w - (i % 2 === 0 ? 4 : 8);
+                g.fillStyle = col;
+                g.fillRect(bx, c.y + i * step, bw, step - 1);
+                g.strokeStyle = "#d9b977"; g.lineWidth = 1.2;
+                g.strokeRect(bx + 2, c.y + i * step + 2, bw - 4, step - 5);
+            });
+        } else {
+            g.fillStyle = cratePat;
+            g.fillRect(c.x, c.y, c.w, c.h);
+            g.strokeStyle = "#1c120a"; g.lineWidth = 4;
+            g.strokeRect(c.x, c.y, c.w, c.h);
+            g.beginPath();
+            g.moveTo(c.x + 6, c.y + 6); g.lineTo(c.x + c.w - 6, c.y + c.h - 6);
+            g.moveTo(c.x + c.w - 6, c.y + 6); g.lineTo(c.x + 6, c.y + c.h - 6);
+            g.stroke();
+            g.strokeStyle = "rgba(255,215,150,0.16)"; g.lineWidth = 1.5;
+            g.strokeRect(c.x + 3, c.y + 3, c.w - 6, c.h - 6);
+        }
+        g.restore();
+    }
+
+    function drawKeyIcon(g, x, y, t) {
+        g.save();
+        g.translate(x, y + Math.sin(t * 3.2) * 5);
+        g.rotate(Math.sin(t * 1.8) * 0.14);
+        g.shadowColor = "#fbbf24"; g.shadowBlur = 16;
+        g.strokeStyle = "#f7ca68"; g.fillStyle = "#f7ca68";
+        g.lineWidth = 4;
+        g.beginPath(); g.arc(0, -10, 9, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.moveTo(0, -1); g.lineTo(0, 20); g.stroke();
+        g.fillRect(0, 11, 8, 3.5);
+        g.fillRect(0, 17, 10, 3.5);
+        g.restore();
+    }
+
+    /* =========================================================================
+     *  CHARACTER RENDERERS (Cute Fluffy-Haired Boy & Boyfriend)
+     * ========================================================================= */
+    function drawFluffyHairedBoy(g, p, t) {
+        g.save();
+        g.translate(p.x, p.y);
+        g.fillStyle = "rgba(0,0,0,0.45)";
+        g.beginPath(); g.ellipse(0, 2, 20, 5.5, 0, 0, Math.PI * 2); g.fill();
+
+        const breath = Math.sin(t * 2.8) * 1.4;
+        const speed = Math.abs(p.vx);
+        const walk = speed > 10 ? Math.sin(p.walkPhase) : 0;
+        const tilt = p.pushing ? 0.18 : (speed / 220) * 0.06;
+        const hairBounce = Math.abs(Math.sin(p.walkPhase)) * (speed > 10 ? 2.2 : 0) + (p.grounded ? 0 : 3);
+        const blink = Math.sin(t * 1.9) > 0.96;
+
+        g.scale(p.facing, 1);
+        g.rotate(tilt);
+
+        // Boots & Legs
+        g.strokeStyle = "#171412"; g.lineWidth = 6.5; g.lineCap = "round";
+        g.beginPath(); g.moveTo(-4, -18); g.lineTo(-4 + walk * 11, -1); g.stroke();
+        g.beginPath(); g.moveTo(4, -18); g.lineTo(4 - walk * 11, -1); g.stroke();
+
+        // Oversized Dark-Green / Charcoal Vintage Coat
+        const coatSway = Math.sin(t * 3.4) * 1.8 - (speed * 0.025);
+        const coatGrad = g.createLinearGradient(-18, -56, 18, -10);
+        coatGrad.addColorStop(0, "#2f433c");
+        coatGrad.addColorStop(0.55, "#21302b");
+        coatGrad.addColorStop(1, "#121a18");
+        g.fillStyle = coatGrad;
+        g.beginPath();
+        g.moveTo(-12, -52 + breath);
+        g.lineTo(12, -52 + breath);
+        g.lineTo(20 + coatSway * 0.4, -10);
+        g.quadraticCurveTo(0, -6, -21 + coatSway, -11);
+        g.closePath();
+        g.fill();
+        g.strokeStyle = "rgba(255,220,165,0.14)"; g.lineWidth = 1.5;
+        g.beginPath(); g.moveTo(4, -48 + breath); g.lineTo(6, -12); g.stroke();
+
+        // Warm Scarf Collar
+        g.fillStyle = "#8a4236";
+        g.beginPath(); g.roundRect(-13, -56 + breath, 26, 9, 4.5); g.fill();
+        g.beginPath();
+        g.moveTo(-9, -50 + breath);
+        g.lineTo(-17 + coatSway * 0.6, -34 + breath);
+        g.lineTo(-10 + coatSway * 0.6, -32 + breath);
+        g.lineTo(-4, -48 + breath);
+        g.closePath(); g.fill();
+
+        // Cute Visible Head
+        g.fillStyle = "#f2d5ba";
+        g.beginPath(); g.arc(1, -69 + breath, 13.5, 0, Math.PI * 2); g.fill();
+
+        // Soft Rosy Cheek
+        g.fillStyle = "rgba(225, 118, 110, 0.42)";
+        g.beginPath(); g.ellipse(7.5, -65 + breath, 3.6, 2.1, 0, 0, Math.PI * 2); g.fill();
+
+        // Blinking Eyes
+        g.fillStyle = "#1b1411";
+        if (blink) {
+            g.lineWidth = 1.8;
+            g.beginPath(); g.moveTo(4, -69 + breath); g.lineTo(9, -69 + breath); g.stroke();
+        } else {
+            g.beginPath(); g.ellipse(6.5, -69 + breath, 2.1, 2.6, 0, 0, Math.PI * 2); g.fill();
+            g.fillStyle = "#fff8ee";
+            g.beginPath(); g.arc(7.2, -70 + breath, 0.8, 0, Math.PI * 2); g.fill();
+        }
+
+        // Swaying Fluffy Dark-Brown Hair
+        g.fillStyle = "#2b1d14";
+        g.beginPath();
+        g.arc(-2, -74 + breath - hairBounce * 0.25, 13.5, Math.PI * 0.85, Math.PI * 2.08);
+        g.arc(-11, -70 + breath - hairBounce * 0.3, 6.5, 0, Math.PI * 2);
+        g.arc(-4, -82 + breath - hairBounce * 0.5, 7, 0, Math.PI * 2);
+        g.arc(4, -81 + breath - hairBounce * 0.45, 7.2, 0, Math.PI * 2);
+        g.arc(11, -76 + breath - hairBounce * 0.3, 6, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = "rgba(180, 135, 85, 0.28)"; g.lineWidth = 1.5;
+        g.beginPath(); g.arc(2, -80 + breath - hairBounce * 0.4, 8, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+
+        // Arm & Swaying Brass Lantern
+        const armX = p.pushing ? 22 : 16;
+        const armY = p.pushing ? -38 + breath : -40 + breath;
+        g.strokeStyle = "#283933"; g.lineWidth = 5.5;
+        g.beginPath(); g.moveTo(6, -44 + breath); g.lineTo(armX, armY); g.stroke();
+
+        if (!p.pushing) {
+            g.fillStyle = "#3a2e22";
+            g.fillRect(armX - 5, armY, 10, 13);
+            g.fillStyle = "#ffe28a";
+            g.fillRect(armX - 3.5, armY + 2.5, 7, 8);
+        }
+        g.restore();
+    }
+
+    function drawBoyfriend(g, b, t) {
+        g.save();
+        g.translate(b.x, b.y);
+        g.fillStyle = "rgba(0,0,0,0.45)";
+        g.beginPath(); g.ellipse(0, 2, 19, 5, 0, 0, Math.PI * 2); g.fill();
+        g.scale(b.facing, 1);
+        g.rotate(b.lean);
+        const breath = Math.sin(t * 2.5 + 1) * 1.3;
+
+        g.strokeStyle = "#161414"; g.lineWidth = 6; g.lineCap = "round";
+        g.beginPath(); g.moveTo(-4, -18); g.lineTo(-4, -1); g.stroke();
+        g.beginPath(); g.moveTo(4, -18); g.lineTo(4, -1); g.stroke();
+
+        const sw = g.createLinearGradient(-12, -55, 14, -14);
+        sw.addColorStop(0, "#4c6e85"); sw.addColorStop(1, "#253947");
+        g.fillStyle = sw;
+        g.beginPath(); g.roundRect(-13, -55 + breath, 26, 40, 8); g.fill();
+
+        g.fillStyle = "#9c3b41";
+        g.beginPath(); g.roundRect(-13, -58 + breath, 26, 9, 4); g.fill();
+        g.beginPath(); g.moveTo(-10, -52 + breath); g.lineTo(-18, -32 + breath); g.lineTo(-11, -30 + breath); g.lineTo(-5, -50 + breath); g.fill();
+
+        g.fillStyle = "#efd3b8";
+        g.beginPath(); g.arc(0, -69 + breath, 12.5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "rgba(225, 118, 110, 0.38)";
+        g.beginPath(); g.ellipse(6, -65 + breath, 3.2, 2, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#2b1d14";
+        g.beginPath(); g.arc(-1, -73 + breath, 13, Math.PI, Math.PI * 2.15); g.fill();
+        g.fillStyle = "#1c1512";
+        g.beginPath(); g.arc(5, -69 + breath, 1.9, 0, Math.PI * 2); g.fill();
+        g.restore();
+    }
+
+    /* =========================================================================
+     *  INTERACTIVE BRASS PIPE CONNECTION PUZZLE (Level 2)
+     * ========================================================================= */
+    const PIPE_SHAPES = {
+        straight: 2 | 8,   // ─
+        elbow: 1 | 2,      // └
+        tee: 1 | 2 | 4     // ├
+    };
+    let pipeGrid = [];
+
+    function rotMask(mask, rot) {
+        let m = mask;
+        for (let r = 0; r < (rot % 4); r++) {
+            m = ((m & 1) ? 2 : 0) | ((m & 2) ? 4 : 0) | ((m & 4) ? 8 : 0) | ((m & 8) ? 1 : 0);
+        }
+        return m;
+    }
+
+    function initPipePuzzle() {
+        // Guaranteed mathematically solvable 4x3 grid:
+        // Inlet is middle-left (row 1, col 0 = idx 4, bit 8).
+        // Outlet is middle-right (row 1, col 3 = idx 7, bit 2).
+        // Solution path: idx 4 (straight ─, rot 0) -> idx 5 (tee ├, rot 3) -> idx 6 (straight ─, rot 0) -> idx 7 (straight ─, rot 0)
+        // We start a few tiles rotated so it's fun, intuitive, and 100% solvable!
+        pipeGrid = [
+            { type: "elbow",    rot: 1 }, { type: "straight", rot: 1 }, { type: "elbow", rot: 2 }, { type: "straight", rot: 0 },
+            { type: "straight", rot: 0 }, { type: "tee",      rot: 1 }, { type: "straight", rot: 1 }, { type: "straight", rot: 0 },
+            { type: "elbow",    rot: 0 }, { type: "straight", rot: 0 }, { type: "elbow", rot: 3 }, { type: "straight", rot: 1 }
+        ];
+    }
+
+    function computeLitPipes() {
+        const lit = new Set();
+        const queue = [4];
+        if (!(rotMask(PIPE_SHAPES[pipeGrid[4].type], pipeGrid[4].rot) & 8)) return { lit, solved: false };
+        lit.add(4);
+        while (queue.length) {
+            const idx = queue.shift();
+            const r = Math.floor(idx / 4), c = idx % 4;
+            const m = rotMask(PIPE_SHAPES[pipeGrid[idx].type], pipeGrid[idx].rot);
+            const dirs = [
+                { dr: -1, dc: 0, bit: 1, opp: 4 },
+                { dr: 0, dc: 1, bit: 2, opp: 8 },
+                { dr: 1, dc: 0, bit: 4, opp: 1 },
+                { dr: 0, dc: -1, bit: 8, opp: 2 }
+            ];
+            for (const d of dirs) {
+                if (!(m & d.bit)) continue;
+                const nr = r + d.dr, nc = c + d.dc;
+                if (nr < 0 || nr >= 3 || nc < 0 || nc >= 4) continue;
+                const nidx = nr * 4 + nc;
+                if (lit.has(nidx)) continue;
+                const nm = rotMask(PIPE_SHAPES[pipeGrid[nidx].type], pipeGrid[nidx].rot);
+                if (nm & d.opp) {
+                    lit.add(nidx);
+                    queue.push(nidx);
+                }
+            }
+        }
+        const exitOk = lit.has(7) && (rotMask(PIPE_SHAPES[pipeGrid[7].type], pipeGrid[7].rot) & 2);
+        return { lit, solved: exitOk };
+    }
+
+    function renderPipeGrid() {
+        const gridEl = document.getElementById("pipe-grid");
+        gridEl.innerHTML = "";
+        const { lit, solved } = computeLitPipes();
+        pipeGrid.forEach((cell, idx) => {
+            const btn = document.createElement("button");
+            const isLit = lit.has(idx);
+            btn.className = `w-14 h-14 sm:w-16 sm:h-16 rounded-lg border flex items-center justify-center cursor-pointer transition-all duration-200 ${isLit ? 'bg-amber-950/50 border-amber-400/70 shadow-[0_0_12px_rgba(251,191,36,0.35)]' : 'bg-[#171310] border-stone-700 hover:border-amber-600/60'}`;
+            const m = rotMask(PIPE_SHAPES[cell.type], cell.rot);
+            const col = isLit ? "#fbbf24" : "#8c6d42";
+            const glow = isLit ? `<circle cx="24" cy="24" r="5" fill="#fde68a" opacity="0.7"/>` : "";
+            btn.innerHTML = `<svg viewBox="0 0 48 48" class="w-11 h-11">
+                ${m & 1 ? `<rect x="19" y="0" width="10" height="24" fill="${col}" rx="2"/>` : ""}
+                ${m & 2 ? `<rect x="24" y="19" width="24" height="10" fill="${col}" rx="2"/>` : ""}
+                ${m & 4 ? `<rect x="19" y="24" width="10" height="24" fill="${col}" rx="2"/>` : ""}
+                ${m & 8 ? `<rect x="0" y="19" width="24" height="10" fill="${col}" rx="2"/>` : ""}
+                <circle cx="24" cy="24" r="7" fill="${col}"/>
+                ${glow}
+            </svg>`;
+            btn.addEventListener("click", () => {
+                if (solved) return;
+                cell.rot = (cell.rot + 1) % 4;
+                AudioSys.tone(240 + Math.random() * 60, 0.08, "triangle", 0.04);
+                renderPipeGrid();
+            });
+            gridEl.appendChild(btn);
+        });
+        const led = document.getElementById("piston-led");
+        const st = document.getElementById("pipe-status");
+        if (solved) {
+            led.className = "w-3.5 h-3.5 rounded-full bg-amber-300 shadow-[0_0_16px_#fde047]";
+            st.textContent = "Steam connected! Lowering drawbridge...";
+            if (!level.manifold.solved) {
+                level.manifold.solved = true;
+                AudioSys.steam();
+                shakeAmt = 10;
+                setTimeout(() => {
+                    closePipeModal();
+                    showToast("Drawbridge lowered! Cross to the Velvet Tower.");
+                    document.getElementById("hud-objective").textContent = "Cross the drawbridge to the exit";
+                }, 900);
+            }
+        } else {
+            led.className = "w-3.5 h-3.5 rounded-full bg-stone-600 border border-stone-500";
+            st.textContent = "Connect the steam flow across all tubes!";
+        }
+    }
+
+    function openPipeModal() {
+        const m = document.getElementById("pipe-modal");
+        m.style.opacity = "1";
+        m.style.pointerEvents = "auto";
+        renderPipeGrid();
+    }
+
+    function closePipeModal() {
+        const m = document.getElementById("pipe-modal");
+        m.style.opacity = "0";
+        m.style.pointerEvents = "none";
+    }
+
+    /* =========================================================================
+     *  UPDATE PHYSICS, MOVEMENT & PUZZLE LOGIC
+     * ========================================================================= */
+    function update(dt) {
+        time += dt;
+        if (shakeAmt > 0) shakeAmt = Math.max(0, shakeAmt - dt * 28);
+
+        // Animate dust motes & rain always
+        dust.forEach((d) => {
+            d.x += d.vx * dt; d.y += d.vy * dt;
+            if (d.y < -10) d.y = 630;
+            if (d.x < 0) d.x = 1800;
+            if (d.x > 1800) d.x = 0;
+        });
+        rain.forEach((r) => {
+            r.y += r.sp * dt;
+            if (r.y > 630) { r.y = -20; r.x = Math.random() * 1600; }
+        });
+        hearts.forEach((h) => {
+            h.x += h.vx * dt; h.y += h.vy * dt; h.life -= dt * 0.35;
+        });
+        hearts = hearts.filter((h) => h.life > 0);
+
+        // Sweet finale kiss animation
+        if (gameState === "FINALE") {
+            finaleTime += dt;
+            level.cage.lift = Math.min(210, level.cage.lift + dt * 95);
+            const targetPx = boyfriend.x - 28;
+            player.x += (targetPx - player.x) * Math.min(1, dt * 2.4);
+            player.facing = 1;
+            boyfriend.facing = -1;
+            if (finaleTime > 1.2) {
+                boyfriend.lean = Math.min(0.18, (finaleTime - 1.2) * 0.25);
+                if (Math.random() < 0.2) spawnHearts(boyfriend.x - 14, GROUND_Y - 72, 1);
+            }
+            const viewW = W / (H / 620);
+            const targetCam = Math.max(0, Math.min(worldWidth - viewW, boyfriend.x - viewW * 0.55));
+            camX += (targetCam - camX) * Math.min(1, dt * 3.5);
+            return;
+        }
+
+        if (gameState !== "PLAYING") return;
+
+        // Horizontal movement
+        const moveSpeed = 215;
+        const targetVx = (keys.right ? moveSpeed : 0) - (keys.left ? moveSpeed : 0);
+        player.vx += (targetVx - player.vx) * Math.min(1, dt * 14);
+        if (Math.abs(player.vx) > 8) {
+            player.facing = player.vx > 0 ? 1 : -1;
+            player.walkPhase += dt * 10.5;
+            if (player.grounded) {
+                stepTimer -= dt;
+                if (stepTimer <= 0) {
+                    AudioSys.step();
+                    stepTimer = 0.28;
+                }
+            }
+        }
+        player.x += player.vx * dt;
+        player.x = Math.max(24, Math.min(worldWidth - 24, player.x));
+
+        // Jump & Gravity with Coyote Time & Jump Buffering (for crisp, forgiving jumps)
+        if (player.grounded) coyoteTimer = 0.12;
+        else coyoteTimer = Math.max(0, coyoteTimer - dt);
+        if (jumpBuffer > 0) jumpBuffer = Math.max(0, jumpBuffer - dt);
+
+        if (jumpBuffer > 0 && coyoteTimer > 0) {
+            player.vy = -575;
+            player.grounded = false;
+            coyoteTimer = 0;
+            jumpBuffer = 0;
+            AudioSys.jump();
+        }
+        player.vy += GRAVITY * dt;
+        player.y += player.vy * dt;
+
+        // Floorboard gap check (Level 1)
+        player.grounded = false;
+        const overGap = levelIdx === 0 && level.gap && player.x > level.gap.x + 12 && player.x < level.gap.x + level.gap.w - 12;
+        if (!overGap && player.y >= GROUND_Y) {
+            player.y = GROUND_Y; player.vy = 0; player.grounded = true;
+        }
+        if (overGap && player.y > 590) {
+            AudioSys.caught();
+            showToast("Mind the broken floorboards! Jump across.");
+            player.x = 180; player.y = GROUND_Y; player.vy = 0;
+        }
+
+        // Solid Ledges
+        const solidLedges = [];
+        if (levelIdx === 0 && level.fuseShelf) solidLedges.push(level.fuseShelf);
+        if (levelIdx === 1 && level.ledge) solidLedges.push(level.ledge);
+        for (const l of solidLedges) {
+            if (player.x > l.x - 10 && player.x < l.x + l.w + 10 && player.y >= l.y && player.y <= l.y + 22 && player.vy >= 0) {
+                player.y = l.y; player.vy = 0; player.grounded = true;
+            }
+        }
+
+        // Pushable Crates (stand on top OR push left/right)
+        player.pushing = false;
+        for (const c of (level.crates || [])) {
+            // Stand on crate
+            if (player.x > c.x - 10 && player.x < c.x + c.w + 10 && player.y >= c.y && player.y <= c.y + 22 && player.vy >= 0) {
+                player.y = c.y; player.vy = 0; player.grounded = true;
+            }
+            // Push crate horizontally
+            const overlapY = player.y > c.y + 10 && player.y - 54 < c.y + c.h;
+            if (overlapY) {
+                const distR = (player.x + 16) - c.x;
+                const distL = (c.x + c.w) - (player.x - 16);
+                if (distR > 0 && distR < 22 && player.vx > 0) {
+                    c.x += Math.min(player.vx, 115) * dt;
+                    player.x = c.x - 16;
+                    player.pushing = true;
+                    pushTimer -= dt;
+                    if (pushTimer <= 0) { AudioSys.push(); pushTimer = 0.22; }
+                } else if (distL > 0 && distL < 22 && player.vx < 0) {
+                    c.x += Math.max(player.vx, -115) * dt;
+                    player.x = c.x + c.w + 16;
+                    player.pushing = true;
+                    pushTimer -= dt;
+                    if (pushTimer <= 0) { AudioSys.push(); pushTimer = 0.22; }
+                }
+            }
+            const minX = levelIdx === 0 ? level.gap.x + level.gap.w + 6 : 40;
+            c.x = Math.max(minX, Math.min(worldWidth - 200, c.x));
+        }
+
+        // LEVEL 1: THE CELLAR DOOR
+        if (levelIdx === 0) {
+            level.swingLight.angle = Math.sin(time * 1.4) * 0.42;
+            if (!level.fusePickup.taken && Math.hypot(player.x - level.fusePickup.x, player.y - 40 - level.fusePickup.y) < 58) {
+                level.fusePickup.taken = true;
+                player.hasFuse = true;
+                AudioSys.chime();
+                updateHUD();
+                showToast("Brass Fuse found! Insert it into the Breaker Box near the gate.");
+            }
+            if (player.hasFuse && !level.fuseBox.inserted && keys.action && Math.hypot(player.x - level.fuseBox.x, player.y - 40 - level.fuseBox.y) < 70) {
+                level.fuseBox.inserted = true;
+                AudioSys.chime();
+                showToast("Power restored! Weigh the floor plate & pull the high lever.");
+            }
+            if (!level.lever.pulled && keys.action && Math.hypot(player.x - level.lever.x, player.y - 40 - level.lever.y) < 78) {
+                level.lever.pulled = true;
+                AudioSys.creak();
+                showToast("Lever pulled! Ensure the fuse is in & the crate weighs the plate.");
+            }
+            const plateX = level.plate.x + level.plate.w / 2;
+            const crateOnPlate = level.crates.some((c) => Math.abs((c.x + c.w / 2) - plateX) < 54);
+            const playerOnPlate = Math.abs(player.x - plateX) < 48 && player.y >= GROUND_Y - 6;
+            level.plate.active = crateOnPlate || playerOnPlate;
+            if (level.lever.pulled && level.plate.active && level.fuseBox.inserted) {
+                level.gate.openAmt = Math.min(1, level.gate.openAmt + dt * 0.85);
+            }
+            if (level.gate.openAmt < 0.7 && player.x > level.gate.x - 16) {
+                player.x = level.gate.x - 16;
+            }
+            if (level.gate.openAmt >= 0.7 && player.x > level.gate.x + 70) {
+                transitionTo(1);
+            }
+        }
+        // LEVEL 2: CLOCKWORK CORRIDOR (Pure Stealth Escape from the Eye)
+        else if (levelIdx === 1) {
+            level.eye.angle = Math.sin(time * 0.85) * 0.62;
+            player.hidden = level.hidingSpots.some((h) => player.x > h.x - 10 && player.x < h.x + h.w + 10 && player.y >= GROUND_Y - 14);
+            const beamX = level.eye.x + Math.sin(level.eye.angle) * 380;
+            const inBeam = !player.hidden && Math.abs(player.x - beamX) < 55 && player.y > 220;
+            if (inBeam) {
+                level.eye.detect = Math.min(1, (level.eye.detect || 0) + dt * 1.1);
+                if (level.eye.detect >= 1) {
+                    level.eye.detect = 0;
+                    AudioSys.caught();
+                    showToast("The Eye spotted you! Hide behind the barrels.");
+                    player.x = 95; player.y = GROUND_Y;
+                }
+            } else {
+                level.eye.detect = Math.max(0, (level.eye.detect || 0) - dt * 1.8);
+            }
+            if (player.x >= level.exitX) {
+                AudioSys.chime();
+                transitionTo(2);
+            }
+        }
+        // LEVEL 3: THE VELVET TOWER
+        else if (levelIdx === 2) {
+            if (!level.key.taken && keys.action && Math.hypot(player.x - level.key.x, player.y - 45 - level.key.y) < 78) {
+                level.key.taken = true;
+                player.hasKey = true;
+                AudioSys.chime();
+                showToast("You got the brass key! Unlock his cage.");
+                document.getElementById("hud-objective").textContent = "Walk to the brass cage to rescue him";
+            }
+            if (player.hasKey && Math.abs(player.x - level.cage.x) < 95 && !level.cage.unlocked) {
+                level.cage.unlocked = true;
+                gameState = "FINALE";
+                finaleTime = 0;
+                AudioSys.victory();
+                spawnHearts(level.cage.x, GROUND_Y - 50, 32);
+                setTimeout(() => {
+                    const m = document.getElementById("letter-modal");
+                    m.style.opacity = "1";
+                    m.style.pointerEvents = "auto";
+                }, 4200);
+            }
+        }
+
+        // Smooth camera follow
+        const viewW = W / (H / 620);
+        const targetCam = Math.max(0, Math.min(worldWidth - viewW, player.x - viewW * 0.45));
+        camX += (targetCam - camX) * Math.min(1, dt * 5.2);
+    }
+
+    /* =========================================================================
+     *  RENDER SCENE + VOLUMETRIC DARKNESS & LANTERN LIGHTING
+     * ========================================================================= */
+    function render() {
+        const scale = H / 620;
+        ctx.save();
+        ctx.fillStyle = "#080a0b";
+        ctx.fillRect(0, 0, W, H);
+        ctx.scale(scale, scale);
+        const sx = (Math.random() - 0.5) * shakeAmt;
+        const sy = (Math.random() - 0.5) * shakeAmt;
+        ctx.translate(-camX + sx, sy);
+
+        // Background Wallpaper
+        ctx.fillStyle = level.bgPat || cellarWallPat;
+        ctx.fillRect(0, 0, worldWidth, 620);
+
+        // Wooden Plank Floor (with gap in Level 1)
+        ctx.fillStyle = woodPat;
+        if (levelIdx === 0 && level.gap) {
+            ctx.fillRect(0, GROUND_Y, level.gap.x, 140);
+            ctx.fillRect(level.gap.x + level.gap.w, GROUND_Y, worldWidth - (level.gap.x + level.gap.w), 140);
+        } else {
+            ctx.fillRect(0, GROUND_Y, worldWidth, 140);
+        }
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.fillRect(0, GROUND_Y, worldWidth, 7);
+
+        // LEVEL 1 PROPS
+        if (levelIdx === 0) {
+            ctx.strokeStyle = level.fuseBox.inserted ? "rgba(251, 191, 36, 0.72)" : "rgba(180, 130, 55, 0.32)";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(level.lever.x, level.lever.y);
+            ctx.lineTo(level.lever.x, GROUND_Y - 12);
+            ctx.lineTo(level.gate.x, GROUND_Y - 12);
+            ctx.moveTo(level.fuseBox.x, level.fuseBox.y);
+            ctx.lineTo(level.gate.x, level.fuseBox.y);
+            ctx.stroke();
+
+            // Fuse shelf & pickup
+            ctx.fillStyle = woodPat;
+            ctx.fillRect(level.fuseShelf.x, level.fuseShelf.y, level.fuseShelf.w, level.fuseShelf.h);
+            if (!level.fusePickup.taken) {
+                ctx.save();
+                ctx.translate(level.fusePickup.x, level.fusePickup.y + Math.sin(time * 3.5) * 4);
+                ctx.fillStyle = "#ffd166"; ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 14;
+                ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = "#3a250a"; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+
+            // High Brass Pull-Lever
+            ctx.fillStyle = "#2b2119";
+            ctx.fillRect(level.lever.x - 10, level.lever.y - 24, 20, 48);
+            ctx.strokeStyle = level.lever.pulled ? "#ffd166" : "#b8893c";
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(level.lever.x, level.lever.y);
+            ctx.lineTo(level.lever.x + (level.lever.pulled ? 22 : -22), level.lever.y - (level.lever.pulled ? -16 : 22));
+            ctx.stroke();
+
+            // Floor Pressure Plate
+            ctx.fillStyle = level.plate.active ? "#f59e0b" : "#5c4a38";
+            ctx.fillRect(level.plate.x, GROUND_Y - (level.plate.active ? 4 : 9), level.plate.w, level.plate.active ? 5 : 10);
+
+            // Breaker Box
+            ctx.fillStyle = "#26211d";
+            ctx.fillRect(level.fuseBox.x - 18, level.fuseBox.y - 24, 36, 48);
+            ctx.strokeStyle = "#8a6d43"; ctx.lineWidth = 2;
+            ctx.strokeRect(level.fuseBox.x - 18, level.fuseBox.y - 24, 36, 48);
+            ctx.fillStyle = level.fuseBox.inserted ? "#ffd166" : "#783535";
+            ctx.beginPath(); ctx.arc(level.fuseBox.x, level.fuseBox.y, 7, 0, Math.PI * 2); ctx.fill();
+
+            // Iron Exit Gate
+            const gy = level.gate.openAmt * 185;
+            ctx.save();
+            ctx.fillStyle = "#171412";
+            ctx.fillRect(level.gate.x, GROUND_Y - 190 - gy, 24, 190);
+            ctx.strokeStyle = "#6e5534"; ctx.lineWidth = 3;
+            for (let b = 0; b < 4; b++) {
+                ctx.beginPath();
+                ctx.moveTo(level.gate.x + 6 + b * 4, GROUND_Y - 190 - gy);
+                ctx.lineTo(level.gate.x + 6 + b * 4, GROUND_Y - gy);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+        // LEVEL 2 PROPS (Pure Stealth Escape)
+        else if (levelIdx === 1) {
+            drawGear(ctx, 340, 210, 135, 12, time * 0.22, "rgba(110, 82, 42, 0.26)");
+            drawGear(ctx, 760, 250, 170, 14, -time * 0.16, "rgba(110, 82, 42, 0.24)");
+            drawGear(ctx, 1180, 190, 120, 10, time * 0.28, "rgba(110, 82, 42, 0.26)");
+
+            // Hiding Barrels
+            level.hidingSpots.forEach((h) => {
+                ctx.fillStyle = "#2b1d13";
+                ctx.beginPath(); ctx.roundRect(h.x, GROUND_Y - h.h, h.w, h.h, 12); ctx.fill();
+                ctx.strokeStyle = "#120c08"; ctx.lineWidth = 4; ctx.stroke();
+                ctx.strokeStyle = "rgba(214, 152, 62, 0.35)"; ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(h.x + 6, GROUND_Y - h.h + 22); ctx.lineTo(h.x + h.w - 6, GROUND_Y - h.h + 22);
+                ctx.moveTo(h.x + 6, GROUND_Y - 22); ctx.lineTo(h.x + h.w - 6, GROUND_Y - 22);
+                ctx.stroke();
+            });
+
+            // Glowing Exit Door on the Right
+            const ex = level.exitX;
+            ctx.save();
+            ctx.fillStyle = "rgba(251, 191, 36, 0.16)";
+            ctx.beginPath();
+            ctx.arc(ex + 25, GROUND_Y - 120, 52, Math.PI, 0);
+            ctx.lineTo(ex + 77, GROUND_Y); ctx.lineTo(ex - 27, GROUND_Y); ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 4; ctx.stroke();
+            ctx.fillStyle = "#fde68a";
+            ctx.font = "600 11px Cinzel, serif";
+            ctx.textAlign = "center";
+            ctx.fillText("EXIT →", ex + 25, GROUND_Y - 185);
+            ctx.restore();
+
+            // Sweeping Eye Spotlight Cone
+            ctx.save();
+            ctx.translate(level.eye.x, level.eye.y);
+            ctx.rotate(level.eye.angle);
+            const eg = ctx.createLinearGradient(0, 0, 0, 520);
+            const alertAlpha = 0.36 + (level.eye.detect || 0) * 0.32;
+            eg.addColorStop(0, `rgba(255, 85, 65, ${alertAlpha})`);
+            eg.addColorStop(1, "rgba(255, 50, 40, 0.0)");
+            ctx.fillStyle = eg;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-95, 540); ctx.lineTo(95, 540); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#ff5c4d";
+            ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+
+            // Subtle Hidden / Detection Indicator above Player
+            if (player.hidden) {
+                ctx.save();
+                ctx.fillStyle = "rgba(180, 235, 195, 0.9)";
+                ctx.font = "600 11px Quicksand, sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("HIDDEN", player.x, player.y - 98);
+                ctx.restore();
+            } else if ((level.eye.detect || 0) > 0.05) {
+                ctx.save();
+                ctx.fillStyle = "rgba(0,0,0,0.6)";
+                ctx.fillRect(player.x - 20, player.y - 106, 40, 6);
+                ctx.fillStyle = "#ff5c4d";
+                ctx.fillRect(player.x - 19, player.y - 105, 38 * level.eye.detect, 4);
+                ctx.restore();
+            }
+        }
+        // LEVEL 3 PROPS
+        else if (levelIdx === 2) {
+            [280, 680, 1080].forEach((wx) => {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(wx, 175, 76, Math.PI, 0);
+                ctx.lineTo(wx + 76, 400); ctx.lineTo(wx - 76, 400); ctx.closePath();
+                ctx.fillStyle = "#162130"; ctx.fill();
+                ctx.clip();
+                ctx.strokeStyle = "rgba(190, 215, 255, 0.35)"; ctx.lineWidth = 1.5;
+                rain.forEach((r) => {
+                    const rx = wx - 80 + (r.x % 160);
+                    ctx.beginPath(); ctx.moveTo(rx, r.y); ctx.lineTo(rx - 5, r.y + r.len); ctx.stroke();
+                });
+                ctx.restore();
+                ctx.strokeStyle = "#14101c"; ctx.lineWidth = 8;
+                ctx.beginPath(); ctx.moveTo(wx, 99); ctx.lineTo(wx, 400); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(wx - 76, 250); ctx.lineTo(wx + 76, 250); ctx.stroke();
+            });
+
+            if (!level.key.taken) {
+                ctx.strokeStyle = "#2b2016"; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.moveTo(level.key.x, 0); ctx.lineTo(level.key.x, level.key.y - 16); ctx.stroke();
+                drawKeyIcon(ctx, level.key.x, level.key.y, time);
+            }
+
+            drawBoyfriend(ctx, boyfriend, time);
+            ctx.save();
+            ctx.translate(level.cage.x, GROUND_Y - level.cage.lift);
+            ctx.strokeStyle = "#c99b42"; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(0, -108, 48, Math.PI, 0); ctx.stroke();
+            for (let b = -44; b <= 44; b += 22) {
+                ctx.beginPath(); ctx.moveTo(b, -108); ctx.lineTo(b, 0); ctx.stroke();
+            }
+            ctx.fillStyle = "#8c6927";
+            ctx.fillRect(-52, -8, 104, 10);
+            ctx.restore();
+        }
+
+        // Pushable Crates / Book Stack
+        (level.crates || []).forEach((c) => drawCrate(ctx, c));
+
+        // Player Character (Cute Fluffy-Haired Boy)
+        drawFluffyHairedBoy(ctx, player, time);
+
+        // Dust Motes
+        dust.forEach((d) => {
+            ctx.fillStyle = `rgba(255, 224, 160, ${d.a})`;
+            ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Floating Hearts (Finale)
+        hearts.forEach((h) => {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, h.life);
+            ctx.fillStyle = h.color;
+            ctx.translate(h.x, h.y);
+            ctx.beginPath();
+            ctx.moveTo(0, h.size * 0.3);
+            ctx.bezierCurveTo(-h.size, -h.size * 0.5, -h.size * 0.5, -h.size * 1.2, 0, -h.size * 0.4);
+            ctx.bezierCurveTo(h.size * 0.5, -h.size * 1.2, h.size, -h.size * 0.5, 0, h.size * 0.3);
+            ctx.fill();
+            ctx.restore();
+        });
+
+        ctx.restore();
+
+        /* ---------- REAL-TIME VOLUMETRIC DARKNESS & LANTERN LIGHTMAP ---------- */
+        lctx.globalCompositeOperation = "source-over";
+        lctx.clearRect(0, 0, W, H);
+        lctx.fillStyle = level.ambient || "rgba(7,8,9,0.80)";
+        lctx.fillRect(0, 0, W, H);
+
+        lctx.globalCompositeOperation = "destination-out";
+        const px = (player.x - camX) * scale;
+        const py = (player.y - 42) * scale;
+        const flicker = Math.sin(time * 9) * 8 + Math.cos(time * 16) * 5;
+        const lRad = (240 + flicker) * scale;
+        const lg = lctx.createRadialGradient(px, py, 16 * scale, px, py, lRad);
+        lg.addColorStop(0, "rgba(0,0,0,1)");
+        lg.addColorStop(0.5, "rgba(0,0,0,0.75)");
+        lg.addColorStop(1, "rgba(0,0,0,0)");
+        lctx.fillStyle = lg;
+        lctx.beginPath(); lctx.arc(px, py, lRad, 0, Math.PI * 2); lctx.fill();
+
+        if (levelIdx === 2) {
+            const bx = (boyfriend.x - camX) * scale;
+            const by = (GROUND_Y - 58) * scale;
+            const bg = lctx.createRadialGradient(bx, by, 10, bx, by, 195 * scale);
+            bg.addColorStop(0, "rgba(0,0,0,0.95)"); bg.addColorStop(1, "rgba(0,0,0,0)");
+            lctx.fillStyle = bg; lctx.beginPath(); lctx.arc(bx, by, 195 * scale, 0, Math.PI * 2); lctx.fill();
+        }
+        ctx.drawImage(lightCanvas, 0, 0);
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const warm = ctx.createRadialGradient(px, py, 4, px, py, 135 * scale);
+        warm.addColorStop(0, "rgba(255, 196, 98, 0.22)");
+        warm.addColorStop(1, "rgba(255, 150, 40, 0)");
+        ctx.fillStyle = warm;
+        ctx.beginPath(); ctx.arc(px, py, 135 * scale, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+
+    /* =========================================================================
+     *  UI WIRING & LOVE LETTER POPULATOR
+     * ========================================================================= */
+    document.getElementById("letter-title").textContent = LOVE_LETTER_CONFIG.title;
+    document.getElementById("letter-greeting").textContent = `${LOVE_LETTER_CONFIG.recipientName},`;
+    const bodyEl = document.getElementById("letter-body");
+    LOVE_LETTER_CONFIG.bodyParagraphs.forEach((p) => {
+        const el = document.createElement("p"); el.textContent = p; bodyEl.appendChild(el);
+    });
+    document.getElementById("letter-closing").textContent = LOVE_LETTER_CONFIG.signOff;
+    document.getElementById("letter-signature").textContent = LOVE_LETTER_CONFIG.senderName;
+
+    document.getElementById("btn-start").addEventListener("click", () => {
+        AudioSys.init(); AudioSys.chime();
+        document.getElementById("title-screen").style.opacity = "0";
+        document.getElementById("title-screen").style.pointerEvents = "none";
+        document.getElementById("hud").style.opacity = "1";
+        document.getElementById("touch-controls").style.opacity = "1";
+        gameState = "PLAYING";
+        updateHUD();
+    });
+    document.getElementById("btn-music").addEventListener("click", () => { AudioSys.init(); AudioSys.toggle(); });
+    document.getElementById("btn-letter-music").addEventListener("click", () => { AudioSys.init(); AudioSys.toggle(); });
+    document.getElementById("btn-close-pipe").addEventListener("click", closePipeModal);
+    document.getElementById("btn-reset-pipe").addEventListener("click", () => {
+        initPipePuzzle();
+        renderPipeGrid();
+        AudioSys.tone(220, 0.1, "triangle", 0.04);
+    });
+    document.getElementById("btn-hint").addEventListener("click", () => showToast(LEVEL_META[levelIdx].hint, 5200));
+    document.getElementById("btn-restart").addEventListener("click", () => { loadLevel(levelIdx); showToast("Level restarted."); });
+    document.getElementById("btn-open-seal").addEventListener("click", () => {
+        AudioSys.victory();
+        document.getElementById("envelope-view").classList.add("hidden");
+        document.getElementById("letter-view").classList.remove("hidden");
+    });
+    document.getElementById("btn-replay").addEventListener("click", () => {
+        const m = document.getElementById("letter-modal");
+        m.style.opacity = "0"; m.style.pointerEvents = "none";
+        setTimeout(() => {
+            document.getElementById("envelope-view").classList.remove("hidden");
+            document.getElementById("letter-view").classList.add("hidden");
+            transitionTo(0);
+        }, 550);
+    });
+
+    /* =========================================================================
+     *  MAIN LOOP
+     * ========================================================================= */
+    let last = performance.now();
+    function loop(now) {
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+    }
+    loadLevel(0);
+    requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
